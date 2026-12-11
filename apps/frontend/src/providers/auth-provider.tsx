@@ -2,9 +2,13 @@
 
 import type { AuthenticatedUser, LoginRequest, SignupRequest } from '@lensvault/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useEffect, useMemo, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { createContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import {
   authQueryKeys,
+  clearSessionHint,
+  hasSessionHint,
+  subscribeSessionHint,
   useCurrentUser,
   useLogin,
   useLogout,
@@ -13,6 +17,9 @@ import {
   useSignup,
 } from '@/features/auth/hooks/use-auth-queries';
 import { setSessionExpiredHandler } from '@/lib/api-client';
+
+const PUBLIC_UNAUTHENTICATED_ROUTES = new Set(['/', '/login', '/signup']);
+const getServerSessionHint = () => false;
 
 export interface AuthContextValue {
   user: AuthenticatedUser | null;
@@ -35,7 +42,18 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const queryClient = useQueryClient();
-  const currentUserQuery = useCurrentUser();
+  const pathname = usePathname();
+  const sessionHintActive = useSyncExternalStore(
+    subscribeSessionHint,
+    hasSessionHint,
+    getServerSessionHint,
+  );
+
+  const isPublicRoute = pathname !== null && PUBLIC_UNAUTHENTICATED_ROUTES.has(pathname);
+  // Skip automatic /auth/me polling on public/auth routes unless a prior session hint exists.
+  const shouldFetchCurrentUser = !isPublicRoute || sessionHintActive;
+
+  const currentUserQuery = useCurrentUser({ enabled: shouldFetchCurrentUser });
   const signupMutation = useSignup();
   const loginMutation = useLogin();
   const logoutMutation = useLogout();
@@ -44,6 +62,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   useEffect(() => {
     setSessionExpiredHandler(() => {
+      clearSessionHint();
       queryClient.setQueryData(authQueryKeys.currentUser, null);
       queryClient.removeQueries({
         predicate: (query) => query.queryKey[0] !== 'auth' && query.queryKey[0] !== 'health',
@@ -59,8 +78,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return {
       user,
       isAuthenticated: Boolean(user),
-      isLoading: currentUserQuery.isPending,
-      isError: currentUserQuery.isError,
+      isLoading: shouldFetchCurrentUser ? currentUserQuery.isLoading : false,
+      isError: shouldFetchCurrentUser ? currentUserQuery.isError : false,
       signup: (payload) => signupMutation.mutateAsync(payload),
       login: (payload) => loginMutation.mutateAsync(payload),
       logout: async () => {
@@ -78,6 +97,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     logoutAllMutation,
     logoutMutation,
     refreshMutation,
+    shouldFetchCurrentUser,
     signupMutation,
   ]);
 

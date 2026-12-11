@@ -1,11 +1,12 @@
 import type { AuthenticatedUser } from '@lensvault/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DashboardLayout from '@/app/(dashboard)/layout';
 import DashboardPage from '@/app/(dashboard)/dashboard/page';
 import { GuestOnlyRoute, LoginForm, ProtectedRoute, SignupForm } from '@/features/auth';
+import { markSessionActive } from '@/features/auth/hooks/use-auth-queries';
 import * as conversationsService from '@/features/conversations/services/conversations.service';
 import * as documentsService from '@/features/documents/services/documents.service';
 import { SettingsView } from '@/features/settings';
@@ -68,6 +69,7 @@ function renderWithAuth(ui: ReactNode) {
 describe('Frontend Authentication & Route Protection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     mockPathname = '/dashboard';
     mockSearchParams = new URLSearchParams();
   });
@@ -251,5 +253,46 @@ describe('Frontend Authentication & Route Protection', () => {
       listDocsSpy.mockRestore();
       listConvsSpy.mockRestore();
     }
+  });
+
+  it('does not call /auth/me on /login or /signup when no session exists, but verifies when a session hint is present', async () => {
+    mockPathname = '/login';
+    renderWithAuth(
+      <GuestOnlyRoute>
+        <LoginForm />
+      </GuestOnlyRoute>,
+    );
+
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.queryByText(/checking session/i)).not.toBeInTheDocument();
+    expect(authService.getCurrentUser).not.toHaveBeenCalled();
+    cleanup();
+
+    mockPathname = '/signup';
+    renderWithAuth(
+      <GuestOnlyRoute>
+        <SignupForm />
+      </GuestOnlyRoute>,
+    );
+
+    expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
+    expect(authService.getCurrentUser).not.toHaveBeenCalled();
+    cleanup();
+
+    // When a logged-in session hint exists, visiting /login verifies /auth/me and redirects.
+    markSessionActive();
+    mockPathname = '/login';
+    vi.mocked(authService.getCurrentUser).mockResolvedValueOnce(SAMPLE_USER);
+
+    renderWithAuth(
+      <GuestOnlyRoute>
+        <LoginForm />
+      </GuestOnlyRoute>,
+    );
+
+    await waitFor(() => {
+      expect(authService.getCurrentUser).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith('/dashboard');
+    });
   });
 });

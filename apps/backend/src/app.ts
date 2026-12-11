@@ -27,7 +27,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(attachRequestId);
   app.use(requestLogger);
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      // API responses are consumed cross-origin by the Vercel frontend via CORS.
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(cors(corsOptions));
 
   app.use(express.json({ limit: '1mb' }));
