@@ -35,6 +35,17 @@ describe('Configuration & MongoDB Connection', () => {
     expect(parsed.PORT).toBe(5050);
     expect(parsed.EMBEDDING_DIMENSIONS).toBe(1536);
     expect(parsed.AI_BASE_URL).toBe('https://openrouter.ai/api/v1');
+    expect(parsed.COOKIE_SAME_SITE).toBe('lax');
+
+    const prodParsed = loadEnv({
+      NODE_ENV: 'production',
+      CLIENT_URL: 'https://lens-vault-tau.vercel.app',
+      MONGODB_URI: 'mongodb://127.0.0.1:27017/lensvault_prod',
+      JWT_ACCESS_SECRET: 'access-secret-value-at-least-32-characters',
+      JWT_REFRESH_SECRET: 'refresh-secret-value-at-least-32-characters',
+      AI_API_KEY: 'sk-or-v1-test-placeholder',
+    });
+    expect(prodParsed.COOKIE_SAME_SITE).toBe('none');
   });
 
   it('defines Atlas Vector Search metadata with required tenant and version filter fields', () => {

@@ -197,10 +197,17 @@ export function loadEnv(rawEnv: Record<string, string | undefined> = process.env
     Boolean(apiKey?.startsWith('sk-or-')) ||
     Boolean(explicitBaseUrl?.toLowerCase().includes('openrouter.ai'));
 
+  const nodeEnv = emptyToUndefined(rawEnv.NODE_ENV) ?? 'development';
+  const clientUrl = emptyToUndefined(rawEnv.CLIENT_URL) ?? 'https://lens-vault-tau.vercel.app';
+  const explicitCookieSameSite = emptyToUndefined(rawEnv.COOKIE_SAME_SITE);
+  // Cross-origin HTTPS deployments (e.g. Vercel -> Railway) require SameSite=None so browsers send auth cookies.
+  const defaultCookieSameSite =
+    nodeEnv === 'production' && clientUrl.startsWith('https://') ? 'none' : undefined;
+
   const normalizedEnv = {
     PORT: emptyToUndefined(rawEnv.PORT),
-    NODE_ENV: emptyToUndefined(rawEnv.NODE_ENV),
-    CLIENT_URL: emptyToUndefined(rawEnv.CLIENT_URL),
+    NODE_ENV: nodeEnv,
+    CLIENT_URL: clientUrl,
     TRUST_PROXY:
       emptyToUndefined(rawEnv.TRUST_PROXY) === 'false' ? '0' : emptyToUndefined(rawEnv.TRUST_PROXY),
     MONGODB_URI: emptyToUndefined(rawEnv.MONGODB_URI) ?? emptyToUndefined(rawEnv.MONGO_URI),
@@ -210,7 +217,7 @@ export function loadEnv(rawEnv: Record<string, string | undefined> = process.env
       emptyToUndefined(rawEnv.JWT_REFRESH_SECRET) ?? emptyToUndefined(rawEnv.SECRET_TOKEN),
     ACCESS_TOKEN_EXPIRY: emptyToUndefined(rawEnv.ACCESS_TOKEN_EXPIRY),
     REFRESH_TOKEN_EXPIRY: emptyToUndefined(rawEnv.REFRESH_TOKEN_EXPIRY),
-    COOKIE_SAME_SITE: emptyToUndefined(rawEnv.COOKIE_SAME_SITE),
+    COOKIE_SAME_SITE: explicitCookieSameSite ?? defaultCookieSameSite,
     BCRYPT_SALT_ROUNDS: emptyToUndefined(rawEnv.BCRYPT_SALT_ROUNDS),
     AI_API_KEY: apiKey,
     AI_BASE_URL: explicitBaseUrl ?? (isOpenRouterKey ? OPENROUTER_DEFAULT_BASE_URL : undefined),
