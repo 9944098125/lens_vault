@@ -1,0 +1,51 @@
+{
+  "name": "lensvault",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LensVault — privacy-first document intelligence and grounded RAG workspace monorepo",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @lensvault/shared build && concurrently --kill-others-on-fail --names \"SHARED,FRONTEND,BACKEND\" --prefix-colors \"yellow,cyan,magenta\" \"pnpm --filter @lensvault/shared dev\" \"pnpm --filter @lensvault/frontend dev\" \"pnpm --filter @lensvault/backend dev\"",
+    "dev:frontend": "pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/frontend dev",
+    "dev:backend": "pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/backend dev",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "verify:frontend": "prettier --check \"apps/frontend/**/*.{ts,tsx,js,jsx,mjs,json,css,md}\" && pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/frontend verify",
+    "verify:backend": "prettier --check \"apps/backend/**/*.{ts,js,mjs,json,md}\" && pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/backend verify",
+    "verify:shared": "prettier --check \"packages/shared/**/*.{ts,js,mjs,json,md}\" && pnpm --filter @lensvault/shared verify",
+    "build": "pnpm -r build",
+    "build:frontend": "pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/frontend build",
+    "build:backend": "pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/backend build",
+    "lint": "eslint . --max-warnings=0 && pnpm -r lint",
+    "lint:fix": "eslint . --fix && pnpm -r lint:fix",
+    "lint:frontend": "pnpm --filter @lensvault/frontend lint",
+    "lint:backend": "pnpm --filter @lensvault/backend lint",
+    "typecheck": "pnpm --filter @lensvault/shared build && pnpm -r typecheck",
+    "typecheck:frontend": "pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/frontend typecheck",
+    "typecheck:backend": "pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/backend typecheck",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,md,css,yaml,yml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,md,css,yaml,yml}\"",
+    "test": "pnpm --filter @lensvault/shared build && pnpm -r test",
+    "test:frontend": "pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/frontend test",
+    "test:backend": "pnpm --filter @lensvault/shared build && pnpm --filter @lensvault/backend test",
+    "test:e2e": "pnpm --filter @lensvault/frontend test:e2e",
+    "clean": "pnpm -r clean && rm -rf node_modules/.cache .turbo",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@lensvault/eslint-config": "workspace:*",
+    "@lensvault/typescript-config": "workspace:*",
+    "concurrently": "^10.1.0",
+    "eslint": "^9.39.5",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  }
+}

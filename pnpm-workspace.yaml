@@ -1,0 +1,11 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@playwright/test@1.66.0'
+  - express-rate-limit@8.7.6
+  - jsdom@31.2.0
+  - playwright-core@1.66.0
+  - playwright@1.66.0
