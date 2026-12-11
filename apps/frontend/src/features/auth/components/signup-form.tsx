@@ -2,19 +2,21 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { signupRequestSchema } from '@lensvault/shared';
-import { AlertCircle, Check, Circle, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AlertCircle, Camera, Check, Circle, Eye, EyeOff, Loader2, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { type ChangeEvent, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { UserAvatar } from '@/components/layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/use-auth';
 import { normalizeApiError } from '@/lib/api-client';
+import { uploadImageToCloudinary } from '@/services/cloudinary.service';
 import { getSafeRedirectPath } from './auth-guard';
 
 const signupFormSchema = signupRequestSchema
@@ -43,23 +45,60 @@ export function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
     defaultValues: {
       name: '',
       email: '',
+      avatar: null,
       password: '',
       confirmPassword: '',
     },
   });
 
+  const nameValue = useWatch({ control, name: 'name' }) ?? '';
+  const avatarValue = useWatch({ control, name: 'avatar' }) ?? null;
   const passwordValue = useWatch({ control, name: 'password' }) ?? '';
+
+  const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    setAvatarError(null);
+    setIsUploadingAvatar(true);
+
+    try {
+      const uploadedUrl = await uploadImageToCloudinary(file);
+      setValue('avatar', uploadedUrl, { shouldValidate: true, shouldDirty: true });
+      toast.success('Profile image uploaded');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to upload profile image';
+      setAvatarError(message);
+    } finally {
+      setIsUploadingAvatar(false);
+      event.target.value = '';
+    }
+  };
+
+  const handleRemoveAvatar = () => {
+    setAvatarError(null);
+    setValue('avatar', null, { shouldValidate: true, shouldDirty: true });
+    if (avatarInputRef.current) {
+      avatarInputRef.current.value = '';
+    }
+  };
 
   const onSubmit = async (values: SignupFormValues) => {
     setServerError(null);
@@ -68,6 +107,7 @@ export function SignupForm() {
         name: values.name,
         email: values.email,
         password: values.password,
+        ...(values.avatar ? { avatar: values.avatar } : {}),
       });
       toast.success('Welcome to LensVault');
       const nextPath = getSafeRedirectPath(searchParams.get('next')) ?? '/dashboard';
@@ -86,6 +126,72 @@ export function SignupForm() {
           <AlertDescription>{serverError}</AlertDescription>
         </Alert>
       ) : null}
+
+      <div className="space-y-2">
+        <Label htmlFor="signup-avatar">Profile image (optional)</Label>
+        <div className="flex items-center gap-3 rounded-lg border bg-muted/20 p-3">
+          <UserAvatar name={nameValue || 'LV'} src={avatarValue} className="size-12 shrink-0" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <input
+              ref={avatarInputRef}
+              id="signup-avatar"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="sr-only"
+              disabled={isSubmitting || isUploadingAvatar}
+              onChange={(event) => {
+                void handleAvatarChange(event);
+              }}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSubmitting || isUploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                {isUploadingAvatar ? (
+                  <>
+                    <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+                    Uploading...
+                  </>
+                ) : (
+                  <>
+                    <Camera className="mr-1.5 size-3.5" aria-hidden="true" />
+                    {avatarValue ? 'Change photo' : 'Upload photo'}
+                  </>
+                )}
+              </Button>
+              {avatarValue ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSubmitting || isUploadingAvatar}
+                  onClick={handleRemoveAvatar}
+                >
+                  <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
+                  Remove
+                </Button>
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              JPEG, PNG, WebP, or GIF up to 5 MB. Stored via Cloudinary.
+            </p>
+          </div>
+        </div>
+        {avatarError ? (
+          <p className="text-xs text-destructive" role="alert">
+            {avatarError}
+          </p>
+        ) : null}
+        {errors.avatar ? (
+          <p className="text-xs text-destructive" role="alert">
+            {errors.avatar.message}
+          </p>
+        ) : null}
+      </div>
 
       <div className="space-y-2">
         <Label htmlFor="signup-name">Full name</Label>
@@ -217,7 +323,7 @@ export function SignupForm() {
         ) : null}
       </div>
 
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
+      <Button type="submit" className="w-full" disabled={isSubmitting || isUploadingAvatar}>
         {isSubmitting ? (
           <>
             <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />

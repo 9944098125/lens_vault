@@ -1,4 +1,4 @@
-import { LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 
@@ -25,11 +25,6 @@ export function AuthShell({ title, description, children }: AuthShellProps) {
         </CardHeader>
         <CardContent>{children}</CardContent>
       </Card>
-
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-        <LockKeyhole className="size-3.5" aria-hidden="true" />
-        <span>Protected by HTTP-only session cookies and strict user isolation</span>
-      </p>
     </div>
   );
 }

@@ -17,6 +17,14 @@ export const emailSchema = z
   .email('Please enter a valid email address')
   .max(254, 'Email cannot exceed 254 characters');
 
+export const avatarUrlSchema = z
+  .url('Avatar must be a valid URL')
+  .trim()
+  .max(500, 'Avatar URL cannot exceed 500 characters')
+  .refine((value) => value.startsWith('https://') || value.startsWith('http://'), {
+    message: 'Avatar URL must use HTTP or HTTPS',
+  });
+
 export const signupRequestSchema = z.object({
   name: z
     .string()
@@ -25,6 +33,7 @@ export const signupRequestSchema = z.object({
     .max(100, 'Name cannot exceed 100 characters'),
   email: emailSchema,
   password: passwordSchema,
+  avatar: avatarUrlSchema.nullable().optional(),
 });
 
 export const loginRequestSchema = z.object({

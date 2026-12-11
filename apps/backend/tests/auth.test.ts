@@ -496,5 +496,29 @@ describe('Authentication, Sessions & Security', () => {
       expect(ownerRes.status).toBe(200);
       expect(ownerRes.body.ownerId).toBe(userARes.body.data.user.id);
     });
+
+    it('persists valid avatar URLs on signup and rejects non-HTTP(S) schemes', async () => {
+      const app = createApp();
+      const avatarUrl = 'https://res.cloudinary.com/dakda5ni3/image/upload/v1/avatar.png';
+
+      const validRes = await request(app).post('/api/v1/auth/signup').send({
+        name: 'Avatar User',
+        email: 'avatar@example.com',
+        password: 'SecurePassword123!',
+        avatar: avatarUrl,
+      });
+
+      expect(validRes.status).toBe(201);
+      expect(validRes.body.data.user.avatar).toBe(avatarUrl);
+
+      const invalidRes = await request(app).post('/api/v1/auth/signup').send({
+        name: 'Bad Avatar User',
+        email: 'bad-avatar@example.com',
+        password: 'SecurePassword123!',
+        avatar: 'javascript:alert(1)',
+      });
+
+      expect(invalidRes.status).toBe(422);
+    });
   });
 });

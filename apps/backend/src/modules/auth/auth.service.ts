@@ -66,6 +66,7 @@ export class AuthService {
       name: input.name.trim(),
       email: normalizedEmail,
       passwordHash,
+      avatar: input.avatar ?? null,
       isActive: true,
     });
 

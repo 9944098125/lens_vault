@@ -14,6 +14,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { ClientApiError } from '@/lib/api-client';
 import { AuthProvider } from '@/providers/auth-provider';
 import * as authService from '@/services/auth.service';
+import * as cloudinaryService from '@/services/cloudinary.service';
 
 const mockReplace = vi.fn();
 let mockPathname = '/dashboard';
@@ -35,6 +36,11 @@ vi.mock('@/services/auth.service', () => ({
   refreshSession: vi.fn(),
   logout: vi.fn(),
   logoutAll: vi.fn(),
+}));
+
+vi.mock('@/services/cloudinary.service', () => ({
+  uploadImageToCloudinary: vi.fn(),
+  validateAvatarImageFile: vi.fn(() => null),
 }));
 
 const SAMPLE_USER: AuthenticatedUser = {
@@ -293,6 +299,47 @@ describe('Frontend Authentication & Route Protection', () => {
     await waitFor(() => {
       expect(authService.getCurrentUser).toHaveBeenCalledTimes(1);
       expect(mockReplace).toHaveBeenCalledWith('/dashboard');
+    });
+  });
+
+  it('uploads profile image to Cloudinary and submits the returned avatar URL on signup', async () => {
+    const uploadedUrl = 'https://res.cloudinary.com/dakda5ni3/image/upload/v1/profile.png';
+    vi.mocked(cloudinaryService.uploadImageToCloudinary).mockResolvedValueOnce(uploadedUrl);
+    vi.mocked(authService.signup).mockResolvedValueOnce({
+      ...SAMPLE_USER,
+      avatar: uploadedUrl,
+    });
+
+    mockPathname = '/signup';
+    const { container } = renderWithAuth(<SignupForm />);
+
+    const fileInput = container.querySelector('#signup-avatar') as HTMLInputElement;
+    const avatarFile = new File(['png-bytes'], 'profile.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [avatarFile] } });
+
+    await waitFor(() => {
+      expect(cloudinaryService.uploadImageToCloudinary).toHaveBeenCalledWith(avatarFile);
+      expect(screen.getByRole('button', { name: /change photo/i })).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'John Doe' } });
+    fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: 'john@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^password$/i, { selector: 'input' }), {
+      target: { value: 'SecurePassword123!' },
+    });
+    fireEvent.change(screen.getByLabelText(/^confirm password$/i, { selector: 'input' }), {
+      target: { value: 'SecurePassword123!' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+
+    await waitFor(() => {
+      expect(authService.signup).toHaveBeenCalledWith({
+        name: 'John Doe',
+        email: 'john@example.com',
+        password: 'SecurePassword123!',
+        avatar: uploadedUrl,
+      });
     });
   });
 });
