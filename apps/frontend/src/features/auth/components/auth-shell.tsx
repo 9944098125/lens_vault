@@ -1,5 +1,5 @@
-import { ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { BrandLogo } from '@/components/shared';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 
 interface AuthShellProps {
@@ -12,9 +12,7 @@ export function AuthShell({ title, description, children }: AuthShellProps) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col justify-center py-6 sm:py-10">
       <div className="mb-6 flex flex-col items-center text-center">
-        <div className="mb-3 flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-          <ShieldCheck className="size-5" aria-hidden="true" />
-        </div>
+        <BrandLogo size={44} className="mb-3 rounded-xl shadow-sm" />
         <p className="text-sm font-medium text-muted-foreground">LensVault Workspace</p>
       </div>
 

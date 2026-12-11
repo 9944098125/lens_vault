@@ -10,6 +10,11 @@ export const metadata: Metadata = {
   },
   description:
     'Your documents. Your answers. Always grounded. Privacy-first document intelligence platform.',
+  icons: {
+    icon: '/logo.webp',
+    shortcut: '/logo.webp',
+    apple: '/logo.webp',
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

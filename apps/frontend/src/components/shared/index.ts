@@ -1,3 +1,4 @@
+export * from './brand-logo';
 export * from './confirm-dialog';
 export * from './empty-state';
 export * from './error-state';

@@ -386,4 +386,42 @@ describe('LensVault Chat Experience', () => {
       'true',
     );
   });
+
+  it('shows all ready documents directly in Knowledge Scope and lets users select one immediately', async () => {
+    vi.spyOn(conversationsService, 'listConversations').mockResolvedValue({
+      items: [],
+      pagination: {
+        page: 1,
+        limit: 20,
+        totalItems: 0,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    });
+    vi.spyOn(documentsService, 'listDocuments').mockResolvedValue({
+      items: [INDEXED_PDF_DOC, INDEXED_DOCX_DOC, PROCESSING_DOC],
+      pagination: {
+        page: 1,
+        limit: 20,
+        totalItems: 3,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    });
+
+    renderWithQueryClient(<ChatView />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /all ready \(2\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /security policy 2026/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /onboarding guide/i })).toBeInTheDocument();
+    });
+
+    // Clicking a ready document chip from All ready mode switches directly to Selected (1)
+    fireEvent.click(screen.getByRole('button', { name: /onboarding guide/i }));
+    expect(screen.getByRole('button', { name: /selected \(1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /remove onboarding guide/i })).toBeInTheDocument();
+  });
 });

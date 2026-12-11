@@ -7,12 +7,11 @@ import {
   Copy,
   MessageSquareQuote,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   User,
 } from 'lucide-react';
 import { useState } from 'react';
-import { ErrorState, LoadingState } from '@/components/shared';
+import { BrandLogo, ErrorState, LoadingState } from '@/components/shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -142,7 +141,7 @@ export function MessageList({
               {isUser ? (
                 <User className="size-4" aria-hidden="true" />
               ) : (
-                <ShieldCheck className="size-4" aria-hidden="true" />
+                <BrandLogo size={32} className="rounded-md shadow-none" />
               )}
             </div>
             <div className="min-w-0 flex-1">

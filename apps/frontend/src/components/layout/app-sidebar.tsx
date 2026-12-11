@@ -1,7 +1,8 @@
 'use client';
 
-import { PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
+import { BrandLogo } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -32,9 +33,7 @@ export function AppSidebar({ collapsed, onToggleCollapse }: AppSidebarProps) {
             href="/dashboard"
             className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground"
           >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-              <ShieldCheck className="size-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size={32} />
             <span className="text-base">LensVault</span>
           </Link>
         ) : null}

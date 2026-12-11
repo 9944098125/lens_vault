@@ -79,6 +79,11 @@ export function ChatView() {
 
   const handleToggleDocument = (docId: string) => {
     setComposerError(null);
+    if (scopeMode !== 'selected') {
+      setScopeMode('selected');
+      setSelectedDocumentIds([docId]);
+      return;
+    }
     setSelectedDocumentIds((prev) =>
       prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId],
     );

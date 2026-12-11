@@ -154,18 +154,16 @@ export function DocumentContextSelector({
             </Link>
           </Button>
         </div>
-      ) : scopeMode === 'all' ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Searching across all{' '}
-          <strong className="font-medium text-foreground">{readyDocuments.length}</strong> indexed
-          document{readyDocuments.length === 1 ? '' : 's'} in your vault.
-          {pendingOrFailedDocuments.length > 0
-            ? ` (${pendingOrFailedDocuments.length} processing/failed document(s) excluded.)`
-            : ''}
-        </p>
       ) : (
         <div className="mt-2.5 space-y-2.5">
-          {selectedDocuments.length > 0 ? (
+          {scopeMode === 'all' ? (
+            <p className="text-xs text-muted-foreground">
+              Searching across all{' '}
+              <strong className="font-medium text-foreground">{readyDocuments.length}</strong>{' '}
+              indexed document{readyDocuments.length === 1 ? '' : 's'} in your vault. Click any
+              document below to focus on it.
+            </p>
+          ) : selectedDocuments.length > 0 ? (
             <div className="flex flex-wrap gap-1.5" aria-label="Selected documents">
               {selectedDocuments.map((doc) => (
                 <Badge key={doc.id} variant="secondary" className="gap-1 pr-1 text-xs font-normal">
@@ -203,9 +201,9 @@ export function DocumentContextSelector({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" aria-label="Ready documents">
             {filteredReadyDocuments.map((doc) => {
-              const isSelected = selectedDocumentIds.includes(doc.id);
+              const isSelected = scopeMode === 'selected' && selectedDocumentIds.includes(doc.id);
               return (
                 <button
                   key={doc.id}

@@ -24,9 +24,7 @@ export function AppShell({ children, headerActions }: AppShellProps) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} actions={headerActions} />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
-        </main>
+        <main className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );

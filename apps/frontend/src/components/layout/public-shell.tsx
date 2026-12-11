@@ -1,8 +1,8 @@
 'use client';
 
-import { ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useContext, type ReactNode } from 'react';
+import { BrandLogo } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { AuthContext } from '@/providers/auth-provider';
 import { Footer } from './footer';
@@ -13,14 +13,12 @@ export function PublicHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
           className="flex items-center gap-2 font-semibold tracking-tight text-foreground"
         >
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <ShieldCheck className="size-4" aria-hidden="true" />
-          </span>
+          <BrandLogo size={32} />
           <span>LensVault</span>
         </Link>
 
@@ -52,7 +50,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <PublicHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+      <main className="w-full flex-1 px-4 py-8 sm:px-6 lg:px-8">{children}</main>
       <Footer />
     </div>
   );

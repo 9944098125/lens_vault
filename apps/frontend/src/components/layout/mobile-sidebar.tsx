@@ -1,7 +1,7 @@
 'use client';
 
-import { ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
+import { BrandLogo } from '@/components/shared';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SidebarNavigation } from './sidebar-navigation';
 
@@ -28,9 +28,7 @@ export function MobileSidebar({ open, onOpenChange }: MobileSidebarProps) {
             onClick={() => onOpenChange(false)}
             className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground"
           >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-              <ShieldCheck className="size-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size={32} />
             <span className="text-base">LensVault</span>
           </Link>
         </div>
