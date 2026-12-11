@@ -5,11 +5,11 @@
   "description": "LensVault Next.js App Router frontend",
   "scripts": {
     "dev": "next dev --port 3000",
-    "build": "next build",
+    "build": "pnpm --filter @lensvault/shared build && next build",
     "start": "next start --port 3000",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "pnpm --filter @lensvault/shared build && next typegen && tsc --noEmit",
     "test": "vitest run",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "test:e2e": "playwright test",

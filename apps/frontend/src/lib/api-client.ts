@@ -176,7 +176,14 @@ async function refreshAccessSession(): Promise<void> {
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const reqUrl = response.config.url;
+    if (reqUrl && shouldSkipRefresh(reqUrl) && !reqUrl.includes('/auth/csrf')) {
+      // Auth session mutations rotate or clear lv_csrf_token on the API origin; clear cached fallback.
+      cachedCsrfToken = null;
+    }
+    return response;
+  },
   async (error: unknown) => {
     if (!(error instanceof AxiosError)) {
       return Promise.reject(normalizeApiError(error));
@@ -184,6 +191,10 @@ apiClient.interceptors.response.use(
 
     const originalRequest = error.config as RetryableRequestConfig | undefined;
     const status = error.response?.status;
+
+    if (status === 403) {
+      cachedCsrfToken = null;
+    }
 
     if (
       status === 401 &&
