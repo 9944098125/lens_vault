@@ -1,7 +1,8 @@
 import type { NextConfig } from 'next';
 
 function resolveApiConnectSrc(): string {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5050/api/v1';
+  const apiUrl =
+    process.env.NEXT_PUBLIC_API_URL || 'https://lensvault-production.up.railway.app/api/v1';
   try {
     return new URL(apiUrl).origin;
   } catch {

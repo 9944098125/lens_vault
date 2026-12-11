@@ -47,7 +47,7 @@ function emptyToUndefined(value: string | undefined): string | undefined {
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(5050),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  CLIENT_URL: z.url().default('http://localhost:3000'),
+  CLIENT_URL: z.url().default('https://lens-vault-tau.vercel.app'),
   TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(1),
   MONGODB_URI: z.string().trim().min(1, 'MONGODB_URI (or MONGO_URI) is required'),
   JWT_ACCESS_SECRET: z

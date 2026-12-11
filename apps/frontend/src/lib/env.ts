@@ -2,7 +2,7 @@ import { DEFAULT_MAX_FILE_SIZE_BYTES } from '@lensvault/shared';
 import { z } from 'zod';
 
 const publicEnvSchema = z.object({
-  NEXT_PUBLIC_API_URL: z.url().default('http://localhost:5050/api/v1'),
+  NEXT_PUBLIC_API_URL: z.url().default('https://lensvault-production.up.railway.app/api/v1'),
   NEXT_PUBLIC_MAX_FILE_SIZE_BYTES: z.coerce
     .number()
     .int()
