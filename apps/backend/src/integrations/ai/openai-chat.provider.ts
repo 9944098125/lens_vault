@@ -91,6 +91,15 @@ function mapChatProviderError(error: unknown): QaError {
         code: ErrorCode.SERVICE_UNAVAILABLE,
       });
     }
+    if (error.status === 402) {
+      return new QaError({
+        reason: 'QA_PROVIDER_ERROR',
+        message:
+          'Answer generation provider rejected the request due to insufficient AI credits or token budget',
+        statusCode: 502,
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+      });
+    }
     if (error.status === 429) {
       return new QaError({
         reason: 'QA_PROVIDER_RATE_LIMIT',
@@ -222,21 +231,42 @@ export class OpenAIChatProvider implements AnswerGenerationProvider {
   }
 
   public async generateAnswer(input: LlmGenerateAnswerInput): Promise<GeneratedLlmAnswer> {
-    try {
-      const response = await this.client.chat.completions.create({
-        model: this.model,
-        messages: [
-          { role: 'system', content: input.systemPrompt },
-          { role: 'user', content: input.userPrompt },
-        ],
-        max_tokens: input.maxTokens,
-        temperature: input.temperature,
-        ...(input.jsonMode !== false ? { response_format: { type: 'json_object' } } : {}),
-      });
-
-      return parseChatCompletionResponse(response, this.model);
-    } catch (error) {
-      throw mapChatProviderError(error);
+    const tokenBudgets: number[] = [input.maxTokens];
+    if (input.maxTokens > 350) {
+      tokenBudgets.push(350);
     }
+    if (input.maxTokens > 200) {
+      tokenBudgets.push(200);
+    }
+
+    let lastError: unknown;
+    for (let i = 0; i < tokenBudgets.length; i += 1) {
+      const budget = tokenBudgets[i] ?? input.maxTokens;
+      try {
+        const response = await this.client.chat.completions.create({
+          model: this.model,
+          messages: [
+            { role: 'system', content: input.systemPrompt },
+            { role: 'user', content: input.userPrompt },
+          ],
+          max_tokens: budget,
+          temperature: input.temperature,
+          ...(input.jsonMode !== false ? { response_format: { type: 'json_object' } } : {}),
+        });
+
+        return parseChatCompletionResponse(response, this.model);
+      } catch (error) {
+        lastError = error;
+        const isBudget402 =
+          (error instanceof APIError && error.status === 402) ||
+          (isPlainRecord(error) && error.status === 402);
+        if (isBudget402 && i < tokenBudgets.length - 1) {
+          continue;
+        }
+        throw mapChatProviderError(error);
+      }
+    }
+
+    throw mapChatProviderError(lastError);
   }
 }

@@ -757,5 +757,46 @@ describe('Grounded RAG Answer Generation & Verifiable Citations', () => {
       expect(timeoutRes.status).toBe(504);
       expect(JSON.stringify(timeoutRes.body)).not.toContain(env.AI_API_KEY);
     });
+
+    it('retries with reduced max_tokens when provider returns 402 credit budget error', async () => {
+      let attemptCount = 0;
+      const budgetClient: OpenAIChatCompletionsClient = {
+        chat: {
+          completions: {
+            create: async (params) => {
+              attemptCount += 1;
+              if (params.max_tokens > 350) {
+                throw { status: 402, message: 'Budget exceeded' };
+              }
+              return {
+                model: env.AI_CHAT_MODEL,
+                choices: [
+                  {
+                    message: {
+                      content: JSON.stringify({
+                        answer: 'Recovered answer [source:chunk-1].',
+                        citedChunkIds: ['chunk-1'],
+                        insufficientEvidence: false,
+                      }),
+                    },
+                  },
+                ],
+              };
+            },
+          },
+        },
+      };
+
+      const provider = new OpenAIChatProvider({ client: budgetClient });
+      const result = await provider.generateAnswer({
+        systemPrompt: 'sys',
+        userPrompt: 'usr',
+        maxTokens: 1000,
+        temperature: 0.1,
+      });
+
+      expect(attemptCount).toBe(2);
+      expect(result.rawContent).toContain('Recovered answer');
+    });
   });
 });
