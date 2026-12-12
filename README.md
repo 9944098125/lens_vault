@@ -2,7 +2,7 @@
 
 **LensVault** is a privacy-first document intelligence SaaS platform designed to let users securely upload their own documents, index them, and ask AI questions grounded strictly in their own data with verifiable source citations.
 
-> **Current Status:** Production-Hardened Full-Stack Application. Authentication (HTTP-only JWT sessions, rotation, reuse detection, CSRF), private document upload & ZIP-bomb/magic-byte validation, PDF/DOCX extraction, structure-aware chunking, embedding generation, Atlas `$vectorSearch` retrieval, grounded RAG Q&A with verified citations, persisted multi-turn conversations, live dashboard summary, security headers, health/readiness probes, and Playwright end-to-end tests are implemented and verified. External deployment requires a valid `AI_API_KEY` and deploying `apps/backend/config/atlas-vector-search-index.json` on MongoDB Atlas.
+> **Current Status:** Implemented full-stack take-home application. Authentication (HTTP-only JWT sessions, rotation, reuse detection, CSRF), private document upload & ZIP-bomb/magic-byte validation, PDF/DOCX extraction, structure-aware chunking, embedding generation, Atlas `$vectorSearch` retrieval, grounded RAG Q&A with verified citations, persisted multi-turn conversations, live dashboard summary, security headers, health/readiness probes, and Playwright end-to-end tests are implemented and verified. A live deployment requires a valid `AI_API_KEY`, a reachable MongoDB deployment, and the configured vector index deployed on MongoDB Atlas.
 
 ---
 
@@ -36,10 +36,10 @@
 ### Backend (`apps/backend`)
 
 - **Express 5** & **TypeScript**
-- **MongoDB** & **Mongoose** (prepared for MongoDB Atlas Vector Search)
+- **MongoDB** & **Mongoose**, with MongoDB Atlas Vector Search retrieval
 - **Zod**, **jose** (JWT), **bcryptjs**, **cookie-parser**, **cors**, **helmet**, **express-rate-limit**
 - **multer**, **pino** & **pino-http**, **dotenv**
-- **OpenAI SDK**, **pdfjs-dist**, **mammoth** (prepared for upcoming ingestion & RAG tasks)
+- **OpenAI SDK**, **pdfjs-dist**, **mammoth** for embeddings, PDF/DOCX extraction, and RAG workflows
 
 ### Shared Packages (`packages/*`)
 
@@ -60,9 +60,17 @@ lensvault/
 │   ├── shared/             # Shared schemas, types, enums, constants, errors
 │   ├── typescript-config/  # Shared tsconfig presets
 │   └── eslint-config/      # Shared ESLint flat configs
-├── .agent/rules/           # Antigravity workspace rules
+├── .agent/
+│   └── rules/              # Antigravity workspace rules
+│       ├── backend-development.md
+│       ├── frontend-development.md
+│       ├── general-development.md
+│       ├── rag-and-ai-development.md
+│       ├── security-and-privacy.md
+│       └── testing-and-code-quality.md
 ├── .husky/                 # Git pre-commit and commit-msg hooks
-├── docs/                   # Architecture, API, DB, security, and dev docs
+├── docs/                   # Architecture, API, DB, security, and development docs
+│   └── AI_DEVELOPMENT_LOG.md # AI-assisted development decisions, errors, and corrections
 ├── AGENTS.md               # Primary AI agent instructions
 ├── commitlint.config.js    # Conventional Commits enforcement
 ├── eslint.config.js        # Root ESLint configuration
@@ -112,7 +120,7 @@ lensvault/
 - **Authenticated Workspace Routes** (`(dashboard)` shell with collapsible `AppSidebar`, mobile drawer, `AppHeader`, theme switcher, and `UserMenu`):
   - `/dashboard` — Personalized welcome, workspace overview cards, recent activity empty/data states, and quick actions
   - `/documents` — Document management UI: search, file-type/status filters, sort controls, responsive table/cards, pagination UI, metadata inspection dialog (`DocumentDetailsDialog`), PDF/DOCX validation & drag-and-drop upload dialog (`DocumentUploadDialog`), and delete confirmation (`DeleteDocumentDialog`) gated honestly by backend API capabilities (`DOCUMENTS_API_CAPABILITIES`)
-  - `/chat` — Grounded AI chat workspace foundation (conversation history sidebar, document context selector, message/citation display, and composer)
+  - `/chat` — Grounded AI chat workspace with persisted conversation history, document context selection, message rendering, and verified citations
   - `/settings` — Read-only authenticated profile details, Light/Dark/System appearance controls, and logout / logout-all session management
 
 ---
@@ -199,6 +207,139 @@ pnpm verify:shared  # Prettier + ESLint + tsc --noEmit + Vitest + tsc build
   - Rate limiters use in-memory storage and background ingestion uses in-process job queues; multi-instance clusters require a shared Redis store and setting `TRUST_PROXY`.
   - Intentionally deferred: OCR for scanned/image-only PDFs, SSE token streaming, standalone `/api/v1/dashboard` server aggregation (client composes `/documents` + `/conversations`), raw original-file download endpoints, and S3 storage adapter implementation.
 - **Production Deployment Guardrails**: `env.ts` rejects startup in `NODE_ENV=production` if placeholder secrets remain, `JWT_ACCESS_SECRET === JWT_REFRESH_SECRET`, or `COOKIE_SAME_SITE=none` lacks `https://` `CLIENT_URL`. Deploy behind TLS/HTTPS with real `MONGODB_URI` (Atlas cluster + deployed vector index) and `AI_API_KEY`.
+
+
+## Product Scope and Take-Home Requirements
+
+LensVault addresses the brief's core workflow: a user creates an account, uploads private documents, and asks natural-language questions whose answers are grounded in those documents. The first version prioritizes correctness, source traceability, privacy, and document lifecycle safety over breadth of features.
+
+The implementation is designed around the user requirements in the brief:
+
+- **Trustworthy answers:** return evidence-backed answers with source citations; when qualifying evidence is unavailable, return an insufficient-evidence result rather than inventing an answer.
+- **Private documents:** enforce authenticated owner scoping throughout document, version, chunk, embedding, and conversation access.
+- **Current document versions:** retrieval is filtered to the active document version so superseded content is not used as current evidence.
+- **Long and structured PDFs:** extract PDF text and preserve available page context; use structure-aware chunking. Scanned/image-only PDF OCR is not currently included.
+- **Untrusted uploaded content:** treat document text as data, not instructions, and isolate retrieved excerpts from system instructions.
+- **Deletion expectations:** remove the source file and associated extracted artifacts, chunks, versions, and references during document deletion.
+
+## Architecture and Request Lifecycle
+
+The repository is a pnpm TypeScript monorepo. The Next.js frontend communicates with the Express API; the API owns authentication, authorization, document processing, retrieval, and answer generation. Shared contracts live in `packages/shared`.
+
+### Document ingestion
+
+1. The authenticated user uploads a PDF or DOCX file through the Documents page.
+2. The API validates file metadata and file signatures, applies size/archive safety checks, and stores the original privately outside the public web root.
+3. The backend extracts text and available page/structure metadata.
+4. Extracted content is split into structure-aware chunks.
+5. The backend generates embeddings and indexes chunks for vector retrieval.
+6. The document moves through explicit processing states; stage prerequisites and retry behavior prevent later stages from running against incomplete earlier stages.
+
+### Question answering
+
+1. The API embeds the user's question.
+2. Vector retrieval applies mandatory owner and active-version filters, plus an optional document scope.
+3. Retrieved chunks are passed to the language model as untrusted excerpts, separated from system instructions.
+4. The server validates model-provided citation references against the chunks actually retrieved.
+5. The API returns an answer with verified source/page citations, or an insufficient-evidence response when the evidence does not meet the retrieval requirements.
+6. Conversation messages and their verified citations are persisted for subsequent turns.
+
+### Main system boundaries
+
+- **Frontend:** authentication screens and the authenticated workspace (Dashboard, Documents, AI Chat, Settings).
+- **Backend:** Express API, session and CSRF handling, document lifecycle, extraction/chunking/embedding, vector retrieval, grounded QA, conversation persistence, and health probes.
+- **Database and vector index:** MongoDB/Mongoose stores application records; MongoDB Atlas Vector Search is the intended deployed vector-search service.
+- **Shared package:** common TypeScript types, enums, Zod schemas, constants, and error contracts reduce frontend/backend contract drift.
+
+## Key Decisions and Trade-offs
+
+| Decision | Why it was chosen | Trade-off / consequence |
+| --- | --- | --- |
+| TypeScript monorepo with pnpm workspaces | Keeps frontend, backend, and shared contracts in one versioned repository with consistent tooling. | Requires workspace-aware scripts and dependency ordering. |
+| Next.js frontend and Express API | Separates the user experience from API, ingestion, and AI responsibilities while using TypeScript end to end. | Two applications must be configured and deployed together. |
+| MongoDB with Atlas Vector Search | Keeps document metadata and vector retrieval within the MongoDB ecosystem. | The Atlas vector index must be created in the target cluster; local standalone MongoDB tests do not verify live Atlas search behavior. |
+| Private local file storage for the first version | Keeps uploaded originals outside public web roots and avoids introducing an object-storage dependency for the take-home. | Local disk is not a horizontally scalable production storage layer; an S3-compatible adapter remains future work. |
+| Synchronous/in-process ingestion orchestration | Keeps the first version operationally simpler and makes processing stages explicit. | In-process jobs and locks are not a durable distributed queue; multi-instance operation needs shared coordination. |
+| Server-verified citations | Prevents the model from inventing source references that were not among retrieved chunks. | Citation correctness depends on retrieval quality and the fidelity of extracted source metadata. |
+| Insufficient-evidence behavior | A wrong answer is more harmful than an explicit inability to answer for this product. | Some questions that a human might answer with broader context may be declined if the indexed evidence is weak. |
+| HTTP-only cookie sessions with CSRF protection | Avoids exposing session tokens to browser JavaScript and adds request-origin protection. | Cross-origin production deployments require deliberate cookie, CORS, HTTPS, and `SameSite` configuration. |
+
+## What Is Intentionally Not Built Yet
+
+The first version deliberately prioritizes the core upload-to-grounded-answer workflow. The following items are deferred rather than represented as completed capabilities:
+
+- OCR for scanned or image-only PDFs.
+- Server-sent event (SSE) token streaming.
+- A dedicated server-side dashboard aggregation endpoint; the client currently composes data from existing APIs.
+- Original-file download endpoints.
+- An S3/object-storage adapter.
+- Shared Redis-backed rate-limit storage and durable distributed ingestion workers for multi-instance deployments.
+- Production verification of the Atlas Vector Search index against a live Atlas cluster (the index configuration is present in `apps/backend/config/atlas-vector-search-index.json`).
+
+## Risks and Mitigations
+
+| Risk | Why it matters | Current mitigation / remaining work |
+| --- | --- | --- |
+| Retrieval misses relevant evidence | The model may give an incomplete answer or decline a question. | Owner/version pre-filters, deterministic ranking, chunk deduplication, and insufficient-evidence handling are implemented. Retrieval evaluation on a broad external document set remains important. |
+| Incorrect extraction from complex PDFs | Tables, columns, and unusual layouts can lose context. | PDF/DOCX extraction and structure-aware chunking are implemented; scanned PDFs need OCR, and complex table extraction requires further evaluation. |
+| Prompt injection inside uploaded files | Document text could attempt to manipulate model behavior. | Retrieved text is treated as untrusted input and separated from system instructions; this remains a defense-in-depth area requiring adversarial testing. |
+| Cross-user data exposure | Documents and answers contain private information. | Authenticated owner scoping, HTTP-only cookies, CSRF protection, cache clearing, and log redaction are implemented; authorization tests must remain part of regression testing. |
+| Stale content after document replacement | Answers could cite an obsolete version. | Retrieval filters to the active document version; version replacement and deletion flows need continued integration testing. |
+| Incomplete deletion | Residual files or derived records could retain private data. | Deletion removes binaries and derived records/references; production storage backups and retention policies must also be addressed. |
+| Single-instance assumptions | In-memory rate limits and in-process jobs do not coordinate across replicas. | Current deployment should be treated as single-instance unless shared Redis/queue infrastructure is added. |
+| External AI/database dependency outage | Upload indexing or chat may be unavailable. | Health/readiness probes expose dependency status; production monitoring, retry policy, and operational alerting remain deployment responsibilities. |
+
+## AI-Assisted Development Setup
+
+AI coding tools were used as development assistance; the application implementation and verification remain part of this repository. The repository-level guidance is organized as follows:
+
+- `AGENTS.md` — primary agent instructions.
+- `.agent/rules/general-development.md` — general development conventions.
+- `.agent/rules/frontend-development.md` — frontend-specific conventions.
+- `.agent/rules/backend-development.md` — backend-specific conventions.
+- `.agent/rules/rag-and-ai-development.md` — retrieval, grounding, and AI behavior requirements.
+- `.agent/rules/security-and-privacy.md` — security and privacy constraints.
+- `.agent/rules/testing-and-code-quality.md` — testing and quality gates.
+- `docs/AI_DEVELOPMENT_LOG.md` — development log, including AI-assisted mistakes and how they were detected and corrected.
+
+**AI mistake and correction to present:** Choose one concrete entry from `docs/AI_DEVELOPMENT_LOG.md` and describe (1) what the AI suggested or changed incorrectly, (2) what test, review, or observed behavior exposed the issue, and (3) the correction made. Do not invent this example; the README should cite the actual log entry once selected.
+
+## Running the Application for Review
+
+The simplest local startup command is:
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Then open `http://localhost:3000`. Create an account at `/signup`, upload a PDF or DOCX document in `/documents`, wait until its processing status is ready/indexed, and ask a question in `/chat`. Use a question whose answer is present in the uploaded document, then inspect the citations. Also try a question that the document does not answer to verify the insufficient-evidence behavior.
+
+For deployed review, provide the frontend URL and ensure its configured API URL points to the deployed backend. The backend needs a valid AI provider key, a reachable MongoDB deployment, and the Atlas vector index deployed before live vector retrieval can work.
+
+## Suggested Demo Video Structure
+
+Keep the demo short and show the end-to-end workflow rather than only describing the architecture:
+
+1. Introduce LensVault and the problem it solves.
+2. Sign up or sign in and show the authenticated workspace.
+3. Upload a sample PDF or DOCX and show its processing status.
+4. Ask a question answered by the document and open the returned source citation/page reference.
+5. Ask a question that is not supported by the document and show the insufficient-evidence response.
+6. Briefly show document management/versioning or deletion behavior and the privacy-oriented design.
+7. End with the single technical/product decision you would defend most strongly: prioritizing evidence-backed answers, verified citations, and explicit abstention over fluent but unsupported responses.
+
+## Take-Home Submission Checklist
+
+The brief asks for the following deliverables alongside the application:
+
+- [ ] Repository URL with commit history preserved.
+- [ ] Deployed application URL, or clear one-command local startup instructions (`pnpm dev`).
+- [ ] This README, covering setup, architecture/how it works, decisions and trade-offs, intentionally omitted scope, and major product risks.
+- [ ] AI setup materials: `AGENTS.md`, the `.agent/rules/` files, and the primary prompts/rules used during development.
+- [ ] One specific AI mistake and how it was caught, documented in `docs/AI_DEVELOPMENT_LOG.md` and explained in the submission.
+- [ ] Short demo video, including the one decision you would defend hardest.
+
 
 ---
 
